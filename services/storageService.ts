@@ -230,7 +230,9 @@ export class StorageService {
           description: 'Shared apartment expenses',
           members: [
             { id: 'user-1', name: 'John Doe', email: 'john.doe@example.com', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=John' },
-            { id: 'user-4', name: 'Sarah Wilson', email: 'sarah.wilson@example.com', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah' }
+            { id: 'user-4', name: 'Sarah Wilson', email: 'sarah.wilson@example.com', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah' },
+            { id: 'user-5', name: 'Alex Chen', email: 'alex.chen@example.com', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Alex' },
+            { id: 'user-6', name: 'Emma Davis', email: 'emma.davis@example.com', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Emma' }
           ],
           currency: 'USD',
           createdAt: new Date('2024-01-01'),
@@ -272,6 +274,66 @@ export class StorageService {
             { userId: 'user-1', amount: 40.00, percentage: 33.33 },
             { userId: 'user-2', amount: 40.00, percentage: 33.33 },
             { userId: 'user-3', amount: 40.00, percentage: 33.34 }
+          ]
+        },
+        {
+          id: 'expense-3',
+          groupId: 'group-2',
+          title: 'Electricity Bill',
+          description: 'Monthly electricity bill',
+          amount: 120.00,
+          currency: 'USD',
+          paidBy: 'user-1',
+          category: 'utilities',
+          splitType: 'equal',
+          date: new Date('2024-01-20'),
+          createdAt: new Date('2024-01-20'),
+          updatedAt: new Date('2024-01-20'),
+          splits: [
+            { userId: 'user-1', amount: 30.00, percentage: 25, settled: false },
+            { userId: 'user-4', amount: 30.00, percentage: 25, settled: false },
+            { userId: 'user-5', amount: 30.00, percentage: 25, settled: false },
+            { userId: 'user-6', amount: 30.00, percentage: 25, settled: false }
+          ]
+        },
+        {
+          id: 'expense-4',
+          groupId: 'group-2',
+          title: 'Groceries',
+          description: 'Weekly grocery shopping',
+          amount: 80.00,
+          currency: 'USD',
+          paidBy: 'user-4',
+          category: 'food',
+          splitType: 'equal',
+          date: new Date('2024-01-22'),
+          createdAt: new Date('2024-01-22'),
+          updatedAt: new Date('2024-01-22'),
+          splits: [
+            { userId: 'user-1', amount: 20.00, percentage: 25, settled: false },
+            { userId: 'user-4', amount: 20.00, percentage: 25, settled: false },
+            { userId: 'user-5', amount: 20.00, percentage: 25, settled: false },
+            { userId: 'user-6', amount: 20.00, percentage: 25, settled: false }
+          ]
+        },
+        {
+          id: 'expense-5',
+          groupId: 'group-2',
+          title: 'Internet Bill',
+          description: 'Monthly internet subscription',
+          amount: 60.00,
+          currency: 'USD',
+          paidBy: 'user-5',
+          category: 'utilities',
+          splitType: 'equal',
+          date: new Date('2024-01-25'),
+          createdAt: new Date('2024-01-25'),
+          updatedAt: new Date('2024-01-25'),
+          splits: [
+            { userId: 'user-1', amount: 15.00, percentage: 25, settled: false },
+            { userId: 'user-4', amount: 15.00, percentage: 25, settled: false },
+            { userId: 'user-5', amount: 15.00, percentage: 25, settled: false },
+            { userId: 'user-6', amount: 15.00, percentage: 25, settled: false }
           ]
         }
       ];

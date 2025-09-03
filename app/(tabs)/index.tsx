@@ -1,6 +1,7 @@
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { useDataService } from '@/hooks/useDataService';
 import { Group } from '@/types';
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Animated, {
@@ -16,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
 
 export default function GroupsScreen() {
+  const router = useRouter()
   const { groups, isLoading, user, createGroup, deleteGroup } = useDataService();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showJoinModal, setShowJoinModal] = useState(false);
@@ -82,6 +84,9 @@ export default function GroupsScreen() {
     Alert.alert('Join Group', `Joining group with code: ${joinCode}\n\nNote: This feature requires backend integration.`);
     setJoinCode('');
     setShowJoinModal(false);
+  };
+  const handleGroupPress = (groupId: string) => {
+    router.push(`/group/${groupId}`);
   };
 
   const handleDeleteGroup = (group: Group) => {
@@ -170,53 +175,58 @@ export default function GroupsScreen() {
             </Animated.View>
           ) : (
             groups.map((group, index) => (
-              <Animated.View
+              <TouchableOpacity
                 key={group.id}
-                entering={SlideInRight.delay(300 + index * 100)}
-                className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-lg border border-gray-100 dark:border-gray-700"
+                onPress={() => handleGroupPress(group.id)}
+                className="mb-4"
               >
-                <View className="flex-row items-center justify-between mb-3">
-                  <Text className="text-xl font-bold text-gray-900 dark:text-white flex-1">
-                    {group.name}
-                  </Text>
-                  <TouchableOpacity
-                    onPress={() => handleDeleteGroup(group)}
-                    className="ml-2 p-2"
-                  >
-                    <IconSymbol name="trash" size={20} color="#EF4444" />
-                  </TouchableOpacity>
-                </View>
-                
-                {group.description && (
-                  <Text className="text-gray-600 dark:text-gray-300 mb-3">
-                    {group.description}
-                  </Text>
-                )}
-                
-                <View className="flex-row items-center justify-between mb-4">
-                  <View className="flex-row items-center">
-                    <IconSymbol name="person.3.fill" size={20} color="#6B7280" />
-                    <Text className="text-gray-600 dark:text-gray-300 ml-2">
-                      {group.members.length} members
+                <Animated.View
+                  entering={SlideInRight.delay(300 + index * 100)}
+                  className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-sm"
+                >
+                  <View className="flex-row items-center justify-between mb-3">
+                    <Text className="text-xl font-bold text-gray-900 dark:text-white flex-1">
+                      {group.name}
                     </Text>
+                    <TouchableOpacity
+                      onPress={() => handleDeleteGroup(group)}
+                      className="ml-2 p-2"
+                    >
+                      <IconSymbol name="trash" size={20} color="#EF4444" />
+                    </TouchableOpacity>
                   </View>
                   
-                  <View className="flex-row items-center">
-                    <IconSymbol name="dollarsign.circle.fill" size={20} color="#6B7280" />
-                    <Text className="text-gray-600 dark:text-gray-300 ml-2">
-                      {group.currency}
+                  {group.description && (
+                    <Text className="text-gray-600 dark:text-gray-300 mb-3">
+                      {group.description}
                     </Text>
+                  )}
+                  
+                  <View className="flex-row items-center justify-between mb-4">
+                    <View className="flex-row items-center">
+                      <IconSymbol name="person.3.fill" size={20} color="#6B7280" />
+                      <Text className="text-gray-600 dark:text-gray-300 ml-2">
+                        {group.members.length} members
+                      </Text>
+                    </View>
+                    
+                    <View className="flex-row items-center">
+                      <IconSymbol name="dollarsign.circle.fill" size={20} color="#6B7280" />
+                      <Text className="text-gray-600 dark:text-gray-300 ml-2">
+                        {group.currency}
+                      </Text>
+                    </View>
                   </View>
-                </View>
-                
-                <TouchableOpacity className="bg-blue-50 dark:bg-blue-900 rounded-xl p-3">
-                  <Text className="text-blue-600 dark:text-blue-300 font-semibold text-center">
-                    View Details
-                  </Text>
-                </TouchableOpacity>
-              </Animated.View>
-            ))
-          )}
+                  
+                  <TouchableOpacity className="bg-blue-50 dark:bg-blue-900 rounded-xl p-3">
+                    <Text className="text-blue-600 dark:text-blue-300 font-semibold text-center">
+                      View Details
+                    </Text>
+                  </TouchableOpacity>
+                </Animated.View>
+              </TouchableOpacity>
+              ))
+            )}
         </View>
       </ScrollView>
 
@@ -321,3 +331,5 @@ export default function GroupsScreen() {
     </SafeAreaView>
   );
 }
+
+

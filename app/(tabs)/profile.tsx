@@ -1,12 +1,13 @@
-import React from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Alert } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { 
-  FadeInDown, 
-  SlideInRight,
-  BounceIn
-} from 'react-native-reanimated';
 import { IconSymbol } from '@/components/ui/IconSymbol';
+import { useDataService } from '@/hooks/useDataService';
+import React from 'react';
+import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import Animated, {
+  BounceIn,
+  FadeInDown,
+  SlideInRight
+} from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 interface MenuItem {
   id: string;
@@ -18,6 +19,34 @@ interface MenuItem {
 }
 
 export default function ProfileScreen() {
+  const { clearAllData } = useDataService();
+
+  const handleClearAppData = () => {
+    Alert.alert(
+      'Clear App Data',
+      'This will permanently delete all your groups, expenses, and settings. This action cannot be undone.\n\nAre you sure you want to continue?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear All Data',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await clearAllData();
+              Alert.alert(
+                'Success', 
+                'All app data has been cleared. The app will restart with fresh data.',
+                [{ text: 'OK' }]
+              );
+            } catch (error) {
+              Alert.alert('Error', 'Failed to clear app data. Please try again.');
+            }
+          }
+        }
+      ]
+    );
+  };
+
   const menuItems: MenuItem[] = [
     {
       id: '1',
@@ -58,6 +87,14 @@ export default function ProfileScreen() {
       icon: 'questionmark.circle.fill',
       color: '#06B6D4',
       action: () => Alert.alert('Help', 'Coming soon!')
+    },
+    {
+      id: '6',
+      title: 'Clear App Data',
+      subtitle: 'Reset app and delete all data',
+      icon: 'trash.fill',
+      color: '#EF4444',
+      action: handleClearAppData
     }
   ];
 

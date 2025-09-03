@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ScrollView, View, Text, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { 
@@ -11,42 +11,30 @@ import Animated, {
   withSequence
 } from 'react-native-reanimated';
 import { IconSymbol } from '@/components/ui/IconSymbol';
+import { useDataService } from '@/hooks/useDataService';
+import { User, Group } from '@/types';
 
 interface Balance {
   id: string;
-  fromUser: string;
-  toUser: string;
+  fromUser: User;
+  toUser: User;
   amount: number;
-  currency: string;
+  groupId: string;
+  groupName: string;
+}
+
+interface Settlement {
+  from: string;
+  to: string;
+  amount: number;
 }
 
 const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
 
 export default function BalancesScreen() {
-  const [balances, setBalances] = useState<Balance[]>([
-    {
-      id: '1',
-      fromUser: 'Alice',
-      toUser: 'You',
-      amount: 25.17,
-      currency: 'USD'
-    },
-    {
-      id: '2',
-      fromUser: 'Bob',
-      toUser: 'You',
-      amount: 55.16,
-      currency: 'USD'
-    },
-    {
-      id: '3',
-      fromUser: 'You',
-      toUser: 'Charlie',
-      amount: 15.00,
-      currency: 'USD'
-    }
-  ]);
-
+  const { groups, user: currentUser, createSettlement } = useDataService();
+  const [balances, setBalances] = useState<Balance[]>([]);
+  const [loading, setLoading] = useState(true);
   const settleScale = useSharedValue(1);
 
   const settleAnimatedStyle = useAnimatedStyle(() => {
@@ -55,22 +43,108 @@ export default function BalancesScreen() {
     };
   });
 
-  const handleSettle = (balanceId: string) => {
+  useEffect(() => {
+    calculateAllBalances();
+  }, [groups, currentUser]);
+
+  const calculateAllBalances = async () => {
+    if (!currentUser || groups.length === 0) {
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const allBalances: Balance[] = [];
+      
+      // Calculate balances for each group
+      for (const group of groups) {
+        const { DataService } = await import('@/services/dataService');
+        const { settlements } = await DataService.calculateBalances(group.id);
+        
+        // Convert settlements to balance format
+        settlements.forEach((settlement, index) => {
+          const fromUser = group.members.find(m => m.id === settlement.from);
+          const toUser = group.members.find(m => m.id === settlement.to);
+          
+          if (fromUser && toUser && (fromUser.id === currentUser.id || toUser.id === currentUser.id)) {
+            allBalances.push({
+              id: `${group.id}-${settlement.from}-${settlement.to}-${index}`,
+              fromUser,
+              toUser,
+              amount: settlement.amount,
+              groupId: group.id,
+              groupName: group.name
+            });
+          }
+        });
+      }
+      
+      setBalances(allBalances);
+    } catch (error) {
+      console.error('Error calculating balances:', error);
+      Alert.alert('Error', 'Failed to calculate balances');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSettle = async (balance: Balance) => {
     settleScale.value = withSequence(
       withSpring(1.1),
       withSpring(0.95),
       withSpring(1)
     );
-    Alert.alert('Settle Up', 'Mark this payment as settled?');
+
+    const isCurrentUserPaying = balance.fromUser.id === currentUser?.id;
+    const otherUser = isCurrentUserPaying ? balance.toUser : balance.fromUser;
+    
+    Alert.alert(
+      'Settle Payment',
+      `Mark $${balance.amount.toFixed(2)} payment ${isCurrentUserPaying ? `to ${otherUser.name}` : `from ${otherUser.name}`} as settled?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Settle',
+          onPress: async () => {
+            try {
+              await createSettlement({
+                groupId: balance.groupId,
+                fromUserId: balance.fromUser.id,
+                toUserId: balance.toUser.id,
+                amount: balance.amount,
+                description: `Settlement for ${balance.groupName}`,
+                settledAt: new Date()
+              });
+              
+              // Recalculate balances after settlement
+              await calculateAllBalances();
+              
+              Alert.alert('Success', 'Payment marked as settled!');
+            } catch (error) {
+              console.error('Error creating settlement:', error);
+              Alert.alert('Error', 'Failed to record settlement');
+            }
+          }
+        }
+      ]
+    );
   };
 
   const totalOwed = balances
-    .filter(b => b.toUser === 'You')
+    .filter(b => b.toUser.id === currentUser?.id)
     .reduce((sum, b) => sum + b.amount, 0);
     
   const totalOwe = balances
-    .filter(b => b.fromUser === 'You')
+    .filter(b => b.fromUser.id === currentUser?.id)
     .reduce((sum, b) => sum + b.amount, 0);
+
+  if (loading) {
+    return (
+      <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-900 justify-center items-center">
+        <Text className="text-gray-600 dark:text-gray-300">Calculating balances...</Text>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView className="flex-1 bg-gray-50 dark:bg-gray-900">
@@ -133,66 +207,84 @@ export default function BalancesScreen() {
         </Animated.View>
 
         {/* Individual Balances */}
-        <Text className="text-xl font-bold text-gray-900 dark:text-white mb-4">
-          Individual Balances
-        </Text>
-        
-        <View className="gap-4">
-          {balances.map((balance, index) => {
-            const isOwed = balance.toUser === 'You';
+        {balances.length > 0 ? (
+          <>
+            <Text className="text-xl font-bold text-gray-900 dark:text-white mb-4">
+              Individual Balances
+            </Text>
             
-            return (
-              <Animated.View
-                key={balance.id}
-                entering={SlideInUp.delay(500 + index * 100)}
-                className="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-lg border border-gray-100 dark:border-gray-700"
-              >
-                <View className="flex-row items-center justify-between mb-4">
-                  <View className="flex-row items-center flex-1">
-                    <View className={`w-12 h-12 rounded-full items-center justify-center mr-4 ${
-                      isOwed ? 'bg-green-100 dark:bg-green-900' : 'bg-red-100 dark:bg-red-900'
-                    }`}>
-                      <IconSymbol 
-                        name={isOwed ? 'arrow.down.circle.fill' : 'arrow.up.circle.fill'} 
-                        size={24} 
-                        color={isOwed ? '#10B981' : '#EF4444'} 
-                      />
+            <View className="gap-4">
+              {balances.map((balance, index) => {
+                const isOwed = balance.toUser.id === currentUser?.id;
+                const otherUser = isOwed ? balance.fromUser : balance.toUser;
+                
+                return (
+                  <Animated.View
+                    key={balance.id}
+                    entering={SlideInUp.delay(500 + index * 100)}
+                    className="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-lg border border-gray-100 dark:border-gray-700"
+                  >
+                    <View className="flex-row items-center justify-between mb-4">
+                      <View className="flex-row items-center flex-1">
+                        <View className={`w-12 h-12 rounded-full items-center justify-center mr-4 ${
+                          isOwed ? 'bg-green-100 dark:bg-green-900' : 'bg-red-100 dark:bg-red-900'
+                        }`}>
+                          <IconSymbol 
+                            name={isOwed ? 'arrow.down.circle.fill' : 'arrow.up.circle.fill'} 
+                            size={24} 
+                            color={isOwed ? '#10B981' : '#EF4444'} 
+                          />
+                        </View>
+                        
+                        <View className="flex-1">
+                          <Text className="text-lg font-bold text-gray-900 dark:text-white">
+                            {isOwed ? `${otherUser.name} owes you` : `You owe ${otherUser.name}`}
+                          </Text>
+                          <Text className="text-gray-600 dark:text-gray-300">
+                            From {balance.groupName}
+                          </Text>
+                        </View>
+                      </View>
+                      
+                      <Text className={`text-xl font-bold ${
+                        isOwed ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
+                      }`}>
+                        ${balance.amount.toFixed(2)}
+                      </Text>
                     </View>
                     
-                    <View className="flex-1">
-                      <Text className="text-lg font-bold text-gray-900 dark:text-white">
-                        {isOwed ? `${balance.fromUser} owes you` : `You owe ${balance.toUser}`}
+                    <AnimatedTouchableOpacity
+                      style={settleAnimatedStyle}
+                      onPress={() => handleSettle(balance)}
+                      className={`rounded-xl p-3 ${
+                        isOwed ? 'bg-green-50 dark:bg-green-900' : 'bg-blue-50 dark:bg-blue-900'
+                      }`}
+                    >
+                      <Text className={`font-semibold text-center ${
+                        isOwed ? 'text-green-600 dark:text-green-300' : 'text-blue-600 dark:text-blue-300'
+                      }`}>
+                        {isOwed ? 'Record Payment' : 'Settle Up'}
                       </Text>
-                      <Text className="text-gray-600 dark:text-gray-300">
-                        From shared expenses
-                      </Text>
-                    </View>
-                  </View>
-                  
-                  <Text className={`text-xl font-bold ${
-                    isOwed ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
-                  }`}>
-                    ${balance.amount.toFixed(2)}
-                  </Text>
-                </View>
-                
-                <AnimatedTouchableOpacity
-                  style={settleAnimatedStyle}
-                  onPress={() => handleSettle(balance.id)}
-                  className={`rounded-xl p-3 ${
-                    isOwed ? 'bg-green-50 dark:bg-green-900' : 'bg-blue-50 dark:bg-blue-900'
-                  }`}
-                >
-                  <Text className={`font-semibold text-center ${
-                    isOwed ? 'text-green-600 dark:text-green-300' : 'text-blue-600 dark:text-blue-300'
-                  }`}>
-                    {isOwed ? 'Record Payment' : 'Settle Up'}
-                  </Text>
-                </AnimatedTouchableOpacity>
-              </Animated.View>
-            );
-          })}
-        </View>
+                    </AnimatedTouchableOpacity>
+                  </Animated.View>
+                );
+              })}
+            </View>
+          </>
+        ) : (
+          <Animated.View 
+            entering={SlideInUp.delay(500)}
+            className="bg-white dark:bg-gray-800 rounded-2xl p-8 shadow-lg border border-gray-100 dark:border-gray-700 items-center"
+          >
+            <IconSymbol name="checkmark.circle.fill" size={64} color="#10B981" />
+            <Text className="text-xl font-bold text-gray-900 dark:text-white mt-4 mb-2">
+              All Settled Up!
+            </Text>
+            <Text className="text-gray-600 dark:text-gray-300 text-center">
+              You don't owe anyone and no one owes you money.
+            </Text>
+          </Animated.View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
